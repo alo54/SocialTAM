@@ -1,4 +1,4 @@
-# SocialITAM — plantilla del proyecto final
+# SocialTAM — plantilla del proyecto final
 
 Python 3.10+; sin dependencias externas.
 
@@ -13,13 +13,15 @@ python main.py /ruta/a/grande
 python main.py /ruta/a/sorpresa
 ```
 
-En Windows, usar `python main.py "C:\ruta\a\pequeno"` (o `py` en lugar de `python`). La carpeta debe contener `usuarios.csv` y `amistades.csv`, con los encabezados del enunciado. `datos_demo` es un ejemplo sintético propio, NO el conjunto oficial.
+En Windows, usar `python main.py "C:\ruta\a\pequeno"` (o `py` en lugar de `python`). La carpeta debe contener `usuarios.csv` y `amistades.csv`, con los encabezados del enunciado. `datos_demo` es un ejemplo sintético propio, NO el conjunto oficial ni el fixture de pruebas.
 
-Pruebas de la infraestructura de carga:
+Pruebas de la infraestructura de carga y del grafo:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+Las pruebas de carga usan fixtures estables bajo `tests/fixtures/`; no dependen de `datos_demo`.
 
 ## Qué está implementado
 

@@ -58,7 +58,7 @@ def ejecutar(funcion, *args):
 
 
 MENU = """
-===== SOCIALITAM =====
+===== SOCIALTAM =====
 1. Grados de separación
 2. Usuarios a k saltos o menos
 3. Cadena de amistad más sólida
@@ -136,7 +136,7 @@ def interfaz(g: Graph) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Motor de análisis de la red SocialITAM")
+    parser = argparse.ArgumentParser(description="Motor de análisis de la red SocialTAM")
     parser.add_argument("carpeta", type=Path, help="Carpeta con usuarios.csv y amistades.csv")
     args = parser.parse_args()
     try:
