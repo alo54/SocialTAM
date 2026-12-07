@@ -1,18 +1,20 @@
 from estructuras.graph import Graph
+from estructuras.trie import Trie
 
 
 def inicializar_indice_nombres(g: Graph) -> None:
-    """Construye el índice de nombres una sola vez, después de cargar los CSV."""
-    # TODO: crear la estructura elegida e insertar todos los nombres.
-    # Guardar el índice en g.indice_nombres.
-    pass
+    """Construye el Trie una vez, después de cargar los usuarios."""
+    indice = Trie()
+    for usuario in g.nodes.values():
+        indice.insertar(usuario.nombre, usuario.id)
+    g.indice_nombres = indice
 
 
 def busqueda_prefijo(g: Graph, prefijo: str) -> list[int]:
-    """Todos los IDs cuyo nombre completo empieza por prefijo.
+    """Devuelve IDs cuyos nombres empiezan con el prefijo, sin distinguir caso.
 
-    Ignorar mayúsculas/minúsculas. No recorrer todos los usuarios por consulta.
-    No se exige ignorar los acentos; decidir y documentar esa política.
+    El prefijo vacío coincide con todos los usuarios del índice.
     """
-    # TODO: consultar g.indice_nombres.
-    raise NotImplementedError("busqueda_prefijo")
+    if g.indice_nombres is None:
+        raise ValueError("El índice de nombres no está inicializado.")
+    return g.indice_nombres.buscar_prefijo(prefijo)

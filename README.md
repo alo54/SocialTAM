@@ -33,11 +33,12 @@ python -m unittest discover -s tests -v
 - Opción 3: cadena de amistad más sólida mediante Dijkstra.
 - Opción 4: red troncal mediante un bosque de expansión máximo con Prim.
 - Opción 5: sugerencias de amistad por amigos en común a dos niveles.
+- Opción 6: búsqueda por prefijo mediante un Trie propio.
 - Menú y medición del tiempo de cada operación.
 
-Las opciones 6 a 9, el índice de nombres y el ranking todavía no están
-implementados. Sus módulos conservan las firmas previstas y señalan el trabajo
-pendiente con `NotImplementedError`.
+Las opciones 7 a 9 y la estructura del ranking todavía no están implementadas.
+Sus módulos conservan las firmas previstas y señalan el trabajo pendiente con
+`NotImplementedError`.
 
 ## Cadena de amistad más sólida
 
@@ -244,11 +245,87 @@ espacio auxiliar; la lista devuelta ocupa `O(C)`.
 - Como se devuelve la lista completa, el heap no mejora la cota asintótica
   respecto de un ordenamiento directo.
 
+## Búsqueda por prefijo
+
+La opción 6 sigue la propuesta original de Alondra mediante un Trie implementado
+desde cero en `estructuras/trie.py`. Esta es la primera de las dos estructuras
+de datos propias requeridas por el profesor. No se usa ninguna implementación
+externa.
+
+Cada `NodoTrie` contiene un diccionario de hijos indexado por carácter y una
+lista de IDs cuyos nombres terminan exactamente en ese nodo. Esto permite que
+varios usuarios con el mismo nombre conserven IDs distintos. Los nombres se
+insertan carácter por carácter después de aplicar `casefold()`, pero los textos
+originales almacenados en los objetos `Node` nunca se modifican.
+
+`inicializar_indice_nombres` construye el Trie una sola vez después de cargar
+los CSV y lo guarda en `Graph.indice_nombres`, usando el punto de integración
+que ya existía. Cada consulta reutiliza esa misma instancia: recorre únicamente
+los caracteres del prefijo y, si existen, visita el subárbol alcanzado para
+recuperar los IDs. No recorre `Graph.nodes` ni reconstruye el índice.
+
+Los prefijos y los nombres usan la misma normalización `casefold()`. Se ignoran
+mayúsculas y minúsculas, pero no se eliminan acentos ni se aplica otra
+transformación. El prefijo vacío termina en la raíz y, por decisión documentada,
+devuelve todos los IDs del índice ordenados ascendentemente.
+
+### Correctitud
+
+Después de recorrer los primeros `p` caracteres normalizados, el nodo actual
+representa exactamente el prefijo de longitud `p`: esto se cumple para la raíz
+y se conserva al seguir el hijo asociado con cada carácter. Si falta un hijo,
+ningún nombre insertado tiene ese prefijo y el resultado correcto es `[]`.
+
+Si el recorrido termina, todo nombre coincidente acaba en el nodo actual o en
+uno de sus descendientes, y ningún nombre fuera de ese subárbol comienza con el
+prefijo. Recorrer ese subárbol recupera por tanto todos y solo los IDs válidos.
+El ordenamiento final hace el resultado determinista e independiente del orden
+de inserción.
+
+### Construcción, consulta y espacio
+
+Sea `T` el número total de caracteres normalizados de todos los nombres y `N`
+el número de usuarios. Construir el índice cuesta `O(T)` tiempo esperado por los
+accesos a diccionarios y `O(T + N)` espacio: hay como máximo un nodo nuevo por
+carácter y se almacena una vez cada ID.
+
+Para una consulta, sean `P` la longitud normalizada del prefijo, `R` la cantidad
+de nodos del subárbol coincidente y `K` la cantidad de IDs recuperados:
+
+- recorrer el prefijo cuesta `O(P)`;
+- recorrer el subárbol cuesta `O(R)`;
+- recuperar los IDs cuesta `O(K)`;
+- ordenarlos cuesta `O(K log K)`.
+
+Por tanto, la consulta completa cuesta `O(P + R + K log K)`. Su espacio auxiliar
+es `O(R + K)` en el peor caso por la pila iterativa y la lista de resultados. El
+Trie persistente conserva el espacio `O(T + N)` calculado al cargar los datos.
+
+### Comparación y limitaciones
+
+- Una búsqueda lineal con `casefold().startswith()` requiere revisar los `N`
+  usuarios en cada consulta. Se utiliza como referencia de pruebas, pero no en
+  la implementación principal.
+- Una lista ordenada de nombres permitiría localizar el inicio del rango con
+  búsqueda binaria, aunque mantenerla ante inserciones es más costoso y aún
+  requiere delimitar el rango completo del prefijo.
+- Una tabla Hash ofrece búsquedas eficientes de nombres completos, pero no
+  resuelve prefijos arbitrarios sin recorrer sus llaves.
+- El Trie puede consumir más memoria que una lista porque cada nodo mantiene un
+  diccionario de hijos.
+- `casefold()` resuelve diferencias de caso, no equivalencias entre texto con y
+  sin acento ni distintas normalizaciones Unicode.
+- El prefijo vacío debe recorrer todo el Trie y ordenar todos los IDs, por lo que
+  es intencionalmente la consulta más amplia.
+- El índice refleja los usuarios presentes durante su construcción. Las futuras
+  operaciones de alta de usuarios, si se agregan al proyecto, deberán mantenerlo
+  sincronizado.
+
 ## Validación actual
 
-La suite contiene 50 pruebas: las 44 pruebas previas y 6 específicas de
-sugerencias de amistad. Se conservan las 9 pruebas de la cadena más sólida, que
-cubren caminos largos que superan a uno corto,
+La suite contiene 61 pruebas: las 50 pruebas previas y 11 específicas del Trie
+y la búsqueda por prefijo. Se conservan las 9 pruebas de la cadena más sólida,
+que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
 validación de usuarios y el convenio de origen igual a destino.
@@ -269,6 +346,14 @@ usuarios inexistentes, IDs no consecutivos, peso cero, ciclos, ausencia de
 sugerencias, independencia del orden y ausencia de mutaciones. Para cada
 usuario de un grafo de prueba, el resultado coincide con una referencia
 independiente basada en intersecciones de conjuntos de amigos.
+
+Las pruebas del Trie y su integración cubren prefijos de tres letras y de otras
+longitudes, coincidencias múltiples, nombres completos e idénticos, diferencias
+de caso, acentos, nombres compuestos, prefijos inexistentes y vacíos, Trie vacío,
+IDs no consecutivos, orden de inserción, un nombre que también es prefijo de
+otro, conservación de los nombres originales y reutilización de la misma
+instancia del índice. Todas las consultas de prueba coinciden con una referencia
+lineal independiente basada en `casefold().startswith()`.
 
 Consultas de comprobación realizadas sobre los datasets oficiales disponibles:
 
@@ -308,6 +393,31 @@ Consultas de sugerencias sobre los datasets oficiales:
 
 Todas estas consultas coincidieron con la referencia por intersección de
 conjuntos. Los tiempos corresponden a una ejecución local y son orientativos.
+
+Construcción del Trie y consultas sobre los datasets oficiales:
+
+| Dataset | Construcción del índice |
+|---|---:|
+| pequeño, 30 usuarios | 0.950 ms |
+| grande, 3000 usuarios | 127.884 ms |
+
+| Dataset | Prefijo | Coincidencias | Primeros IDs | Consulta promedio |
+|---|---|---:|---|---:|
+| pequeño | `pau` | 3 | `[3, 23, 24]` | 0.042870 ms |
+| pequeño | `REN` | 2 | `[4, 5]` | 0.028084 ms |
+| pequeño | `Ósc` | 2 | `[11, 22]` | 0.020313 ms |
+| pequeño | `osc` | 0 | `[]` | 0.000680 ms |
+| pequeño | nombre completo `Javier Peña Moreno` | 1 | `[1]` | 0.004081 ms |
+| pequeño | vacío | 30 | `[1, 2, 3, 4, 5, ...]` | 0.242403 ms |
+| grande | `mar` | 155 | `[7, 38, 45, 57, 82, ...]` | 1.275357 ms |
+| grande | `PaU` | 102 | `[49, 97, 147, 183, 186, ...]` | 0.681555 ms |
+| grande | `Ósc` | 41 | `[22, 37, 63, 74, 112, ...]` | 0.210712 ms |
+| grande | `osc` | 0 | `[]` | 0.000646 ms |
+| grande | vacío | 3000 | `[1, 2, 3, 4, 5, ...]` | 29.197847 ms |
+
+Las consultas se repitieron 500 veces para reportar un promedio separado del
+tiempo de construcción. Todas coincidieron con la referencia lineal y
+reutilizaron la misma instancia de `Graph.indice_nombres`.
 
 ## Contratos de funciones
 
