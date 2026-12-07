@@ -35,10 +35,12 @@ python -m unittest discover -s tests -v
 - Opción 5: sugerencias de amistad por amigos en común a dos niveles.
 - Opción 6: búsqueda por prefijo mediante un Trie propio.
 - Opción 7: ranking de influencia mediante una Skip List propia.
+- Opción 8: agregar amistades y actualizar el ranking incrementalmente.
+- Opción 9: eliminar amistades y actualizar el ranking incrementalmente.
 - Menú y medición del tiempo de cada operación.
 
-Las opciones 8 y 9 todavía no están implementadas. Sus módulos conservan las
-firmas previstas y señalan el trabajo pendiente con `NotImplementedError`.
+Las nueve funciones obligatorias del menú están implementadas. La funcionalidad
+extra permanece fuera del alcance actual.
 
 ## Cadena de amistad más sólida
 
@@ -410,16 +412,75 @@ convendría elevar o calcular dinámicamente el límite.
 - La influencia se define únicamente como número de amigos; no considera pesos,
   calidad de interacción ni otras características del perfil.
 
-Las opciones 8 y 9 podrán actualizar solo los dos usuarios afectados. Antes de
-cambiar una amistad se eliminará cada llave anterior `(-grado_anterior, id)` y,
-después de modificar el grafo, se insertará `(-grado_nuevo, id)`. La Skip List ya
-implementa y prueba ambas operaciones, pero las funciones públicas de agregar y
-eliminar amistades permanecen pendientes en esta etapa.
+Las opciones 8 y 9 actualizan solo los dos usuarios afectados. Eliminan cada
+llave anterior `(-grado_anterior, id)` e insertan después
+`(-grado_nuevo, id)`, reutilizando las operaciones de la Skip List.
+
+## Agregar y eliminar amistades
+
+Estas operaciones completan la propuesta de Alondra: el grafo conserva las
+amistades y la Skip List mantiene el ranking ordenado sin reconstruirlo. Agregar
+usa `Graph.insertar_arista` y eliminar usa `Graph.quitar_arista`, por lo que se
+mantienen las dos direcciones de cada amistad y `num_aristas`. Los CSV nunca se
+escriben; todos los cambios existen solamente en memoria.
+
+Antes de modificar algo se validan los dos usuarios, la autoamistad, el peso y
+la existencia o ausencia de la amistad según corresponda. También se comprueba
+que `Graph.indice_ranking` esté inicializado, que ambas llaves anteriores existan
+y que las nuevas todavía no estén presentes.
+
+Si los grados anteriores son `d(a)` y `d(b)`, agregar reemplaza:
+
+```text
+(-d(a), a) por (-(d(a) + 1), a)
+(-d(b), b) por (-(d(b) + 1), b)
+```
+
+Eliminar hace el reemplazo equivalente con `d - 1`. Solo estos dos grados
+cambian al agregar o eliminar una arista, así que ninguna llave de otro usuario
+necesita tocarse. El Trie tampoco cambia porque los nombres permanecen iguales.
+
+### Consistencia y recuperación
+
+El auxiliar compartido `operaciones/actualizar_ranking.py` separa validación y
+reemplazo. Primero elimina las dos llaves anteriores y después inserta las dos
+nuevas, comprobando todos los valores de retorno de la Skip List. Si algún paso
+falla, elimina cualquier llave nueva ya insertada y restaura las anteriores. La
+operación pública revierte entonces la inserción o eliminación del grafo.
+
+Por tanto, al terminar correctamente, el grafo contiene la amistad exactamente
+cuando corresponde y el ranking contiene una llave `(-grado, id)` por usuario.
+Si una validación falla, ninguna estructura ha sido modificada; si falla la
+actualización del índice, el mecanismo de recuperación devuelve ambas al estado
+anterior. La misma instancia de Skip List y la misma instancia de Trie se
+conservan durante todo el proceso.
+
+### Complejidad y comparación
+
+Consultar o modificar las adyacencias usa tiempo esperado `O(1)` con los
+diccionarios del grafo. Cada operación realiza una cantidad constante de
+búsquedas, eliminaciones e inserciones en la Skip List. Por ello:
+
+- tiempo esperado por amistad: `O(log V)`;
+- peor caso probabilístico: `O(V)`;
+- espacio auxiliar: `O(1)`, pues las listas de cambios y recuperación contienen
+  como máximo las llaves de dos usuarios.
+
+Reconstruir el ranking exigiría volver a obtener `V` grados e insertar u ordenar
+todos los usuarios, con costo esperado `O(V log V)` y una estructura nueva. La
+actualización incremental conserva el índice y limita el trabajo a dos usuarios.
+
+El máximo fijo `0..16` de la Skip List sigue siendo una limitación teórica: es
+adecuado para los datasets actuales, pero para colecciones muy superiores a
+`65536` usuarios convendría elevarlo o calcularlo según el tamaño. El mecanismo
+de recuperación supone además que las primitivas ya probadas de `Graph` y
+`SkipList` pueden ejecutar la reversión; no ofrece persistencia ni control de
+concurrencia, aspectos fuera del alcance del proyecto.
 
 ## Validación actual
 
-La suite contiene 75 pruebas: las 61 pruebas previas y 14 específicas de la
-Skip List y el ranking. Se conservan las 9 pruebas de la cadena más sólida,
+La suite contiene 86 pruebas: las 75 pruebas previas y 11 específicas de las
+modificaciones de amistades. Se conservan las 9 pruebas de la cadena más sólida,
 que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
@@ -548,6 +609,52 @@ Consultas promedio del ranking oficial:
 Las consultas con `k <= 10` se repitieron 1000 veces y las mayores 300 veces.
 Todas coincidieron con la referencia ordenada y reutilizaron la misma instancia
 de `Graph.indice_ranking`. El tiempo de construcción se midió por separado.
+
+Las pruebas de las opciones 8 y 9 cubren altas válidas y de peso cero,
+duplicados, autoamistades, peso negativo, usuarios inexistentes, bajas válidas e
+inexistentes, pérdida de la última amistad, empates, IDs no consecutivos,
+simetría, contador de aristas, operaciones inválidas sin cambios, reutilización
+de índices y actualización exclusiva de los usuarios afectados. Una falla
+simulada durante la inserción en la Skip List confirma la recuperación del grafo
+y del ranking. Otra prueba ejecuta 400 modificaciones aleatorias reproducibles y
+contrasta el ranking después de cada una con los grados reales ordenados.
+
+También se comprobó después de modificar amistades que BFS, Dijkstra, Prim,
+sugerencias, búsqueda por prefijo y ranking reflejen el estado nuevo.
+
+Experimentos reversibles en memoria sobre los datasets oficiales, usando una
+amistad de peso cero y 1000 ciclos de agregar/eliminar:
+
+| Dataset | Usuarios | Par | Agregar promedio | Eliminar promedio |
+|---|---:|---|---:|---:|
+| pequeño | 30 | `23-17` | 0.024018 ms | 0.023474 ms |
+| grande | 3000 | `2666-2279` | 0.034068 ms | 0.033243 ms |
+
+En el dataset pequeño, el top pasó de:
+
+```text
+[(27, 10), (23, 9), (17, 8), (1, 7), (10, 7)]
+```
+
+a:
+
+```text
+[(23, 10), (27, 10), (17, 9), (1, 7), (10, 7)]
+```
+
+En el grande, los usuarios `2666` y `2279` pasaron respectivamente de grados
+`240` y `222` a `241` y `223`. Tras cada eliminación se recuperaron el ranking,
+el número de aristas y la ausencia de la amistad original. Las instancias del
+ranking y del Trie conservaron su identidad.
+
+Los cuatro CSV oficiales mantuvieron exactamente sus hashes SHA-256 originales:
+
+```text
+pequeño/usuarios.csv  24F50D1621300FAC5855C1CC8A1F3963B24DBC7689A447AED14B73D84FAC73F9
+pequeño/amistades.csv A5FD8D49025E936B4B666ACDDAC35751B8C1249DCE1DB6071617A6396CE5EBCC
+grande/usuarios.csv   C9E14DCA06992BE1EE65EE07EF1BEF81F6AD371AAACE6DE2EF928753DA683FA6
+grande/amistades.csv  483CA930732026DB2EF3770F538DB9BA8C68AFC4BF0C31A5692AFF0356ADAA7C
+```
 
 ## Contratos de funciones
 
