@@ -31,9 +31,10 @@ python -m unittest discover -s tests -v
 - Opción 1: grados de separación mediante BFS.
 - Opción 2: usuarios a `k` saltos o menos mediante BFS.
 - Opción 3: cadena de amistad más sólida mediante Dijkstra.
+- Opción 4: red troncal mediante un bosque de expansión máximo con Prim.
 - Menú y medición del tiempo de cada operación.
 
-Las opciones 4 a 9, el índice de nombres y el ranking todavía no están
+Las opciones 5 a 9, el índice de nombres y el ranking todavía no están
 implementados. Sus módulos conservan las firmas previstas y señalan el trabajo
 pendiente con `NotImplementedError`.
 
@@ -104,10 +105,73 @@ predecesores usan `O(V)`, y el heap puede conservar entradas obsoletas hasta
   requiere `O(V³)` tiempo y `O(V²)` espacio, poco conveniente para el dataset
   grande.
 
+## Red troncal
+
+La opción 4 obtiene un bosque de expansión de peso máximo: dentro de cada
+componente conexa conserva suficientes amistades para conectar a todos sus
+usuarios, elimina los ciclos y maximiza la suma de interacciones mensuales. Los
+usuarios aislados se conservan como componentes sin aristas.
+
+La implementación aplica Prim desde el menor ID no visitado de cada componente.
+Cada amistad candidata se guarda en `heapq` con la prioridad:
+
+```text
+(-interacciones, id_menor, id_mayor, arista_original)
+```
+
+`heapq` es un min-heap. Para dos pesos `w1 > w2` se cumple `-w1 < -w2`, de modo
+que negar el peso solo en la prioridad hace que salga primero la amistad con más
+interacciones. Matemáticamente, minimizar la suma de `-w` equivale a maximizar
+la suma de `w`. El objeto `Edge` y su peso original nunca se modifican; el total
+se calcula con los pesos positivos originales. Las amistades de peso cero siguen
+siendo candidatas válidas.
+
+Los IDs canónicos de los extremos resuelven los empates. Junto con el recorrido
+inicial de usuarios por ID ascendente, esto hace que la lista resultante no
+dependa del orden de inserción de las aristas.
+
+### Correctitud por la propiedad del corte
+
+En cada paso, los usuarios visitados y los no visitados forman un corte. La
+amistad extraída es una de peso original máximo entre las candidatas que cruzan
+ese corte. Por la propiedad del corte para árboles de expansión máximos, existe
+un árbol máximo que contiene esa amistad; por tanto, añadirla es una decisión
+segura. Solo se acepta cuando incorpora un usuario nuevo, así que nunca forma un
+ciclo. Al terminar el heap, todos los usuarios alcanzables desde el inicio están
+conectados y se han elegido exactamente `V_i - 1` aristas para esa componente.
+Repetir el argumento desde cada usuario aún no visitado produce un bosque máximo
+con `V - C` aristas, donde `C` incluye las componentes aisladas.
+
+### Complejidad de esta implementación
+
+Ordenar los IDs iniciales cuesta `O(V log V)`. Cada amistad se inserta como
+candidata a lo sumo una vez y cada operación del heap cuesta `O(log E)`, por lo
+que el tiempo total es `O(V log V + E log E)`. En un grafo simple también puede
+expresarse como `O((V + E) log V)`. El conjunto de visitados usa `O(V)`, el heap
+puede crecer hasta `O(E)` y el resultado contiene `O(V)` aristas; el espacio
+auxiliar total es `O(V + E)`.
+
+### Comparación y limitaciones
+
+- Kruskal ordena globalmente las `E` aristas y usa conjuntos disjuntos. También
+  cuesta `O(E log E)`, obtiene un bosque de forma natural y se usa como referencia
+  independiente en las pruebas. Prim crece una componente a la vez y aprovecha
+  directamente las listas de adyacencia existentes.
+- Prim sin heap debe buscar linealmente la siguiente mejor conexión. Su versión
+  habitual cuesta `O(V²)`, razonable para grafos densos pero menos conveniente
+  para el dataset grande y disperso.
+- Si varios bosques tienen el mismo peso máximo, no existe una única respuesta
+  matemática. Se devuelve de forma reproducible la determinada por los IDs.
+- El resultado representa la fotografía actual de interacciones mensuales; no
+  incorpora calidad, antigüedad ni evolución temporal de las amistades.
+- En un grafo desconectado no puede existir un solo árbol global: el contrato
+  devuelve deliberadamente un árbol máximo por componente.
+
 ## Validación actual
 
-La suite contiene 37 pruebas: las 28 pruebas previas y 9 específicas de la
-cadena más sólida. Estas últimas cubren caminos largos que superan a uno corto,
+La suite contiene 44 pruebas: las 37 pruebas previas y 7 específicas de la red
+troncal. Se conservan las 9 pruebas de la cadena más sólida, que cubren caminos
+largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
 validación de usuarios y el convenio de origen igual a destino.
@@ -115,6 +179,12 @@ validación de usuarios y el convenio de origen igual a destino.
 Además, en un grafo pequeño se comparan todas las parejas de usuarios contra
 una referencia independiente que enumera todos los caminos simples. No se usan
 librerías externas de grafos.
+
+Las pruebas de red troncal cubren máximo conocido, ciclos, varias componentes,
+usuarios aislados, grafo vacío, pesos cero, pesos iguales, IDs no consecutivos,
+independencia del orden, preservación de las aristas originales, conectividad,
+ausencia de ciclos y el conteo `V - C`. Dos grafos se contrastan con una
+implementación independiente de Kruskal y producen el mismo peso máximo.
 
 Consultas de comprobación realizadas sobre los datasets oficiales disponibles:
 
@@ -128,6 +198,18 @@ Consultas de comprobación realizadas sobre los datasets oficiales disponibles:
 | grande | `341 -> 2721` | solidez `2.2913222775022666`, cadena `[341, 1406, 895, 2438, 1192, 1507, 487, 2169, 1011, 794, 2721]` |
 | grande | `1 -> 1064` | `None` (componentes distintas) |
 | grande | `1064 -> 1064` | `(inf, [1064])` |
+
+Resultados de red troncal sobre los datasets oficiales:
+
+| Dataset | Usuarios | Amistades | Componentes | Aristas elegidas | Peso total | Tiempo de Prim |
+|---|---:|---:|---:|---:|---:|---:|
+| pequeño | 30 | 71 | 3 | 27 | 929 | 0.791 ms |
+| grande | 3000 | 19345 | 3 | 2997 | 172175 | 179.014 ms |
+
+En ambos casos se verificó que `aristas elegidas = V - C`, que el bosque no
+tiene ciclos y que conserva exactamente las componentes originales. Kruskal
+independiente obtuvo respectivamente los mismos pesos `929` y `172175`. Los
+tiempos corresponden a una ejecución local y solo son orientativos.
 
 ## Contratos de funciones
 
