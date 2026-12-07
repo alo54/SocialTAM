@@ -32,9 +32,10 @@ python -m unittest discover -s tests -v
 - Opción 2: usuarios a `k` saltos o menos mediante BFS.
 - Opción 3: cadena de amistad más sólida mediante Dijkstra.
 - Opción 4: red troncal mediante un bosque de expansión máximo con Prim.
+- Opción 5: sugerencias de amistad por amigos en común a dos niveles.
 - Menú y medición del tiempo de cada operación.
 
-Las opciones 5 a 9, el índice de nombres y el ranking todavía no están
+Las opciones 6 a 9, el índice de nombres y el ranking todavía no están
 implementados. Sus módulos conservan las firmas previstas y señalan el trabajo
 pendiente con `NotImplementedError`.
 
@@ -167,11 +168,87 @@ auxiliar total es `O(V + E)`.
 - En un grafo desconectado no puede existir un solo árbol global: el contrato
   devuelve deliberadamente un árbol máximo por componente.
 
+## Sugerencias de amistad
+
+La opción 5 conserva la propuesta de Alondra: recorre dos niveles de amistades,
+cuenta candidatos en una tabla Hash auxiliar y usa un heap para devolverlos por
+prioridad. El diccionario integrado de Python se utiliza aquí como apoyo para el
+conteo exacto; no sustituye la obligación del equipo de implementar las
+estructuras de datos propias exigidas por el curso.
+
+Para un usuario `u`, primero se construye el conjunto `N(u)` de amigos directos.
+Después se recorre la lista de vecinos de cada `v` en `N(u)`. Cada vez que
+aparece un usuario `x` que no es `u` ni pertenece a `N(u)`, se incrementa
+`conteo[x]`. No se usa el comportamiento habitual de BFS que marca a `x` como
+visitado en su primera aparición: si aparece desde tres amigos directos
+distintos, esas tres apariciones representan exactamente tres amigos en común.
+
+Una vez terminado el conteo se construye `heapq` con llaves:
+
+```text
+(-cantidad_amigos_en_comun, id_usuario)
+```
+
+El signo negativo hace que el min-heap extraiga primero la cantidad mayor. Para
+cantidades iguales, el segundo campo ordena por el ID menor. Los pesos de las
+amistades no intervienen en esta función, por lo que una amistad con cero
+interacciones sigue contando como amistad.
+
+### Correctitud del conteo y del orden
+
+Un candidato `x` se visita una vez desde cada usuario que pertenece a la
+intersección `N(u) ∩ N(x)`. Como el grafo no admite amistades duplicadas, cada
+incremento corresponde a un amigo en común distinto y no puede contarse dos
+veces desde el mismo amigo. Al excluir previamente a `u` y a todo `N(u)`, todos
+los elementos restantes son usuarios no amigos alcanzables en exactamente dos
+pasos. Por tanto, el diccionario guarda el conteo correcto para todos y solo los
+candidatos válidos.
+
+Finalmente, el orden lexicográfico del heap sobre
+`(-cantidad, id)` devuelve primero el mayor conteo y resuelve cada empate por el
+menor ID. Si el diccionario queda vacío, el heap también queda vacío y se
+devuelve `[]`.
+
+### Complejidad específica
+
+Sea `d(u)` el grado del usuario inicial, sea
+`S = Σ d(v)` para todos sus amigos directos `v`, y sea `C` el número de
+candidatos distintos. Construir el conjunto de amigos cuesta `O(d(u))` y el
+recorrido de segundo nivel cuesta `O(S)`, suponiendo acceso Hash promedio
+`O(1)`. Crear el heap con `heapify` cuesta `O(C)` y extraer los `C` resultados
+cuesta `O(C log C)`. El tiempo total es:
+
+```text
+O(d(u) + S + C log C)
+```
+
+El conjunto de amigos, el diccionario y el heap requieren `O(d(u) + C)` de
+espacio auxiliar; la lista devuelta ocupa `O(C)`.
+
+### Comparación y limitaciones
+
+- Ordenar directamente los pares también costaría `O(C log C)` y sería una
+  alternativa breve. El heap respeta la propuesta acordada y permitiría obtener
+  solo los primeros `k` con `O(C + k log C)` si el contrato cambiara.
+- Una búsqueda exhaustiva puede revisar todos los usuarios y calcular
+  `N(u) ∩ N(x)` para cada uno. Es útil como referencia independiente de pruebas,
+  pero inspecciona incluso usuarios de otras componentes y realiza trabajo
+  innecesario frente al recorrido local de dos niveles.
+- Un Bloom Filter usa menos memoria para pertenencia aproximada, pero puede dar
+  falsos positivos y por sí solo no conserva conteos exactos. No es apropiado
+  para este contrato.
+- La recomendación solo considera cantidad de amigos en común. No usa el número
+  de interacciones, carrera, semestre ni otras medidas de afinidad.
+- Solo se consideran candidatos a distancia dos; una persona potencialmente
+  relevante a mayor distancia no aparece.
+- Como se devuelve la lista completa, el heap no mejora la cota asintótica
+  respecto de un ordenamiento directo.
+
 ## Validación actual
 
-La suite contiene 44 pruebas: las 37 pruebas previas y 7 específicas de la red
-troncal. Se conservan las 9 pruebas de la cadena más sólida, que cubren caminos
-largos que superan a uno corto,
+La suite contiene 50 pruebas: las 44 pruebas previas y 6 específicas de
+sugerencias de amistad. Se conservan las 9 pruebas de la cadena más sólida, que
+cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
 validación de usuarios y el convenio de origen igual a destino.
@@ -185,6 +262,13 @@ usuarios aislados, grafo vacío, pesos cero, pesos iguales, IDs no consecutivos,
 independencia del orden, preservación de las aristas originales, conectividad,
 ausencia de ciclos y el conteo `V - C`. Dos grafos se contrastan con una
 implementación independiente de Kruskal y producen el mismo peso máximo.
+
+Las pruebas de sugerencias cubren conteos distintos, candidatos encontrados por
+varios amigos, empates por ID, exclusiones, aislados, componentes desconectadas,
+usuarios inexistentes, IDs no consecutivos, peso cero, ciclos, ausencia de
+sugerencias, independencia del orden y ausencia de mutaciones. Para cada
+usuario de un grafo de prueba, el resultado coincide con una referencia
+independiente basada en intersecciones de conjuntos de amigos.
 
 Consultas de comprobación realizadas sobre los datasets oficiales disponibles:
 
@@ -210,6 +294,20 @@ En ambos casos se verificó que `aristas elegidas = V - C`, que el bosque no
 tiene ciclos y que conserva exactamente las componentes originales. Kruskal
 independiente obtuvo respectivamente los mismos pesos `929` y `172175`. Los
 tiempos corresponden a una ejecución local y solo son orientativos.
+
+Consultas de sugerencias sobre los datasets oficiales:
+
+| Dataset | Usuario | Grado | Candidatos | Primeras sugerencias | Tiempo |
+|---|---:|---:|---:|---|---:|
+| pequeño | 27 | 10 | 10 | `(19, 5), (21, 3), (3, 2), (10, 2), (28, 2)` | 0.046 ms |
+| pequeño | 23 | 9 | 12 | `(29, 6), (14, 4), (2, 2), (6, 2), (4, 1)` | 0.075 ms |
+| pequeño | 11 | 0 | 0 | `[]` | 0.004 ms |
+| grande | 2666 | 240 | 382 | `(52, 16), (1744, 14), (2235, 14), (880, 13), (1653, 13)` | 1.737 ms |
+| grande | 1720 | 231 | 378 | `(1831, 15), (2134, 15), (88, 13), (281, 13), (1586, 13)` | 1.583 ms |
+| grande | 1064 | 0 | 0 | `[]` | 0.012 ms |
+
+Todas estas consultas coincidieron con la referencia por intersección de
+conjuntos. Los tiempos corresponden a una ejecución local y son orientativos.
 
 ## Contratos de funciones
 
