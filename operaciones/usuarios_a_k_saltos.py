@@ -1,4 +1,5 @@
 from estructuras.graph import Graph
+from operaciones.grados_separacion import _distancias_bfs
 
 
 def usuarios_a_k_saltos(g: Graph, u: int, k: int) -> list[int]:
@@ -9,5 +10,8 @@ def usuarios_a_k_saltos(g: Graph, u: int, k: int) -> list[int]:
     g.validar_usuario(u)
     if k < 0:
         raise ValueError("k debe ser no negativo.")
-    # TODO: implementar. Evitar IDs repetidos.
-    raise NotImplementedError("usuarios_a_k_saltos")
+    if k == 0:
+        return []
+
+    distancias = _distancias_bfs(g, u, limite=k)
+    return sorted(usuario for usuario in distancias if usuario != u)
