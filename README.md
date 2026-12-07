@@ -34,11 +34,11 @@ python -m unittest discover -s tests -v
 - Opción 4: red troncal mediante un bosque de expansión máximo con Prim.
 - Opción 5: sugerencias de amistad por amigos en común a dos niveles.
 - Opción 6: búsqueda por prefijo mediante un Trie propio.
+- Opción 7: ranking de influencia mediante una Skip List propia.
 - Menú y medición del tiempo de cada operación.
 
-Las opciones 7 a 9 y la estructura del ranking todavía no están implementadas.
-Sus módulos conservan las firmas previstas y señalan el trabajo pendiente con
-`NotImplementedError`.
+Las opciones 8 y 9 todavía no están implementadas. Sus módulos conservan las
+firmas previstas y señalan el trabajo pendiente con `NotImplementedError`.
 
 ## Cadena de amistad más sólida
 
@@ -321,10 +321,105 @@ Trie persistente conserva el espacio `O(T + N)` calculado al cargar los datos.
   operaciones de alta de usuarios, si se agregan al proyecto, deberán mantenerlo
   sincronizado.
 
+## Ranking de influencia
+
+La opción 7 sigue directamente la propuesta original de Alondra mediante una
+Skip List probabilística implementada desde cero en `estructuras/skip_list.py`.
+Es la segunda estructura propia requerida por el profesor, junto con el Trie.
+No se sustituye por AVL, heap ni una lista ordenada convencional.
+
+La estructura tiene un nodo centinela inicial y nodos con referencias hacia
+adelante en todos los niveles que alcanzan. El nivel de cada nodo se genera con
+probabilidad `0.5` usando una instancia privada de `random.Random`; el constructor
+acepta una semilla para reproducir exactamente los niveles durante las pruebas.
+El nivel inferior contiene todas las llaves ordenadas, mientras que los niveles
+superiores contienen subconjuntos que permiten saltar elementos.
+
+La Skip List funciona como un conjunto: insertar una llave duplicada y eliminar
+una inexistente devuelven `False` sin cambiar la estructura. Ofrece búsqueda,
+inserción, eliminación y recuperación de los primeros `k` elementos sin usar
+`sorted()` ni recorridos globales en el código principal.
+
+### Llave y construcción del ranking
+
+Cada usuario se almacena con la llave:
+
+```text
+(-grado, id_usuario)
+```
+
+Si un usuario tiene mayor grado, su valor negativo es menor y aparece antes en
+el orden natural de tuplas. Si dos grados son iguales, el segundo campo coloca
+primero el ID menor. El grado cuenta amistades directas, sin considerar sus
+interacciones; por ello las amistades de peso cero también incrementan el grado.
+
+`inicializar_ranking` inserta una llave por cada usuario después de cargar el
+grafo, incluidos los usuarios aislados con llave `(0, id)`, y guarda el índice en
+`Graph.indice_ranking`. Las consultas reutilizan esa instancia y recorren solo
+los primeros `k` nodos del nivel inferior. Para `k = 0` se devuelve `[]`; si `k`
+supera el tamaño se devuelven todos los usuarios; un valor negativo produce
+`ValueError`.
+
+### Correctitud
+
+En cada nivel, las referencias de la Skip List permanecen ordenadas. La búsqueda
+avanza mientras la siguiente llave sea menor que el objetivo y desciende cuando
+avanzar lo rebasaría; por tanto, al llegar al nivel cero queda situada justo
+antes de la única posición posible de la llave. La inserción enlaza el nodo en
+esa posición en todos sus niveles, y la eliminación retira exactamente esas
+referencias. Así se conserva el orden y el nivel cero contiene todas y solo las
+llaves vigentes.
+
+Como el orden de las llaves `(-grado, id)` es exactamente el contrato del
+ranking, recorrer desde el primer nodo del nivel cero produce primero el mayor
+grado y resuelve empates por menor ID. Convertir de nuevo `(-grado, id)` a
+`(id, grado)` conserva ese orden.
+
+### Complejidades y límite de niveles
+
+Con probabilidad `0.5`, la altura esperada es logarítmica. Para `V` usuarios:
+
+- buscar, insertar y eliminar cuestan `O(log V)` esperado y `O(V)` en el peor
+  caso probabilístico;
+- construir el índice cuesta `O(V log V)` esperado y `O(V²)` en el peor caso;
+- recuperar y convertir el top `k` cuesta `O(min(k, V))`;
+- el espacio esperado es `O(V)`, aproximadamente dos referencias por nodo con
+  probabilidad `0.5`.
+
+Se permiten los niveles `0..16`, es decir, hasta 17 referencias por nodo. Llegar
+al nivel 16 tiene probabilidad `1/65536`, un límite holgado para los 3000 usuarios
+del dataset grande y suficiente para mantener recorridos cortos sin permitir
+alturas ilimitadas. Con este límite constante, el espacio peor caso también es
+`O(V)`, concretamente `O(17V)`. Para volúmenes muy superiores a 65536 usuarios
+convendría elevar o calcular dinámicamente el límite.
+
+### Comparación, actualizaciones y limitaciones
+
+- Un AVL ofrece `O(log V)` determinista, pero requiere mantener alturas y hacer
+  rotaciones. La Skip List logra una complejidad esperada equivalente con
+  enlaces y recorridos más sencillos.
+- Un heap permite consultar rápidamente el primer usuario, pero eliminar o
+  actualizar una llave arbitraria requiere índices auxiliares, y obtener un top
+  `k` completamente ordenado implica extracciones o una copia destructiva.
+- Ordenar globalmente cuesta `O(V log V)` cada vez y no permite actualizaciones
+  incrementales eficientes.
+- La forma interna es probabilística, aunque el nivel inferior y el resultado
+  del ranking siempre son deterministas para las mismas llaves.
+- El límite fijo de niveles reduce el beneficio asintótico para colecciones muy
+  superiores al tamaño previsto.
+- La influencia se define únicamente como número de amigos; no considera pesos,
+  calidad de interacción ni otras características del perfil.
+
+Las opciones 8 y 9 podrán actualizar solo los dos usuarios afectados. Antes de
+cambiar una amistad se eliminará cada llave anterior `(-grado_anterior, id)` y,
+después de modificar el grafo, se insertará `(-grado_nuevo, id)`. La Skip List ya
+implementa y prueba ambas operaciones, pero las funciones públicas de agregar y
+eliminar amistades permanecen pendientes en esta etapa.
+
 ## Validación actual
 
-La suite contiene 61 pruebas: las 50 pruebas previas y 11 específicas del Trie
-y la búsqueda por prefijo. Se conservan las 9 pruebas de la cadena más sólida,
+La suite contiene 75 pruebas: las 61 pruebas previas y 14 específicas de la
+Skip List y el ranking. Se conservan las 9 pruebas de la cadena más sólida,
 que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
@@ -418,6 +513,41 @@ Construcción del Trie y consultas sobre los datasets oficiales:
 Las consultas se repitieron 500 veces para reportar un promedio separado del
 tiempo de construcción. Todas coincidieron con la referencia lineal y
 reutilizaron la misma instancia de `Graph.indice_nombres`.
+
+Las pruebas nuevas cubren estructura vacía, distintos órdenes de inserción,
+búsquedas exitosas y fallidas, duplicados, eliminación del primero, último e
+intermedios, eliminación inexistente, consistencia de niveles, actualización de
+llaves y semillas reproducibles. Una prueba ejecuta 500 operaciones aleatorias
+reproducibles y contrasta continuamente contra un conjunto ordenado de
+referencia. Las pruebas del ranking cubren grados distintos, empates, aislados,
+IDs no consecutivos, peso cero, todos los valores límite de `k`, grafo vacío,
+reutilización del índice e independencia del orden. El resultado coincide con
+una referencia que recalcula y ordena todos los grados solo durante las pruebas.
+
+Construcción de la Skip List sobre los datasets oficiales:
+
+| Dataset | Usuarios | Construcción | Nivel máximo alcanzado |
+|---|---:|---:|---:|
+| pequeño | 30 | 0.125 ms | 5 |
+| grande | 3000 | 14.664 ms | 10 |
+
+Consultas promedio del ranking oficial:
+
+| Dataset | k | Devueltos | Primeros resultados | Tiempo promedio |
+|---|---:|---:|---|---:|
+| pequeño | 0 | 0 | `[]` | 0.000584 ms |
+| pequeño | 5 | 5 | `(27,10), (23,9), (17,8), (1,7), (10,7)` | 0.001766 ms |
+| pequeño | 10 | 10 | `(27,10), (23,9), (17,8), (1,7), (10,7), ...` | 0.003424 ms |
+| pequeño | 80 | 30 | `(27,10), (23,9), (17,8), (1,7), (10,7), ...` | 0.007148 ms |
+| grande | 0 | 0 | `[]` | 0.000560 ms |
+| grande | 5 | 5 | `(2666,240), (1720,231), (2279,222), (635,220), (2827,220)` | 0.002011 ms |
+| grande | 10 | 10 | `(2666,240), (1720,231), (2279,222), (635,220), (2827,220), ...` | 0.002773 ms |
+| grande | 100 | 100 | mismos primeros elementos | 0.021265 ms |
+| grande | 3050 | 3000 | todos los usuarios | 0.838935 ms |
+
+Las consultas con `k <= 10` se repitieron 1000 veces y las mayores 300 veces.
+Todas coincidieron con la referencia ordenada y reutilizaron la misma instancia
+de `Graph.indice_ranking`. El tiempo de construcción se midió por separado.
 
 ## Contratos de funciones
 
