@@ -15,6 +15,7 @@ from operaciones.busqueda_prefijo import busqueda_prefijo, inicializar_indice_no
 from operaciones.ranking import ranking, inicializar_ranking
 from operaciones.agregar_amistad import agregar_amistad
 from operaciones.eliminar_amistad import eliminar_amistad
+from operaciones.amistades_criticas import amistades_criticas
 
 
 def cargar_grafo(carpeta: Path | str) -> Graph:
@@ -69,6 +70,7 @@ MENU = """
 8. Agregar amistad
 9. Eliminar amistad
 10. Consultar perfil y amistades (depuración)
+11. Amistades críticas por componente conexa
 0. Salir
 """
 
@@ -124,6 +126,24 @@ def interfaz(g: Graph) -> None:
                 print(g.nodes[u])
                 print("Grado:", g.grado(u))
                 print("(id, interacciones):", [(v, e.interacciones_mes) for v, e in g.vecinos(u)])
+            elif opcion == "11":
+                componentes = ejecutar(amistades_criticas, g)
+                if not componentes:
+                    print("El grafo está vacío.")
+                for componente in componentes:
+                    print(
+                        f"Componente {componente.id_componente} | "
+                        f"Usuarios: {componente.num_usuarios} | "
+                        f"Amistades críticas: {len(componente.puentes)}"
+                    )
+                    for puente in componente.puentes:
+                        a, b = puente.extremos
+                        s, t = puente.tamanos
+                        print(
+                            f"  {a}-{b} ({puente.interacciones_mes} interacciones/mes): "
+                            f"tamaños de grupos: {s} y {t} | "
+                            f"pares desconectados: {puente.impacto}"
+                        )
             else:
                 print("Opción inválida.")
         except NotImplementedError as exc:

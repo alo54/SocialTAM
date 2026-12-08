@@ -37,10 +37,11 @@ python -m unittest discover -s tests -v
 - Opción 7: ranking de influencia mediante una Skip List propia.
 - Opción 8: agregar amistades y actualizar el ranking incrementalmente.
 - Opción 9: eliminar amistades y actualizar el ranking incrementalmente.
+- Opción 11: amistades críticas por componente conexa.
 - Menú y medición del tiempo de cada operación.
 
-Las nueve funciones obligatorias del menú están implementadas. La funcionalidad
-extra permanece fuera del alcance actual.
+Las nueve funciones obligatorias y la primera función extra están implementadas.
+La segunda función extra, difusión estratégica, queda para una etapa posterior.
 
 ## Cadena de amistad más sólida
 
@@ -477,10 +478,75 @@ de recuperación supone además que las primitivas ya probadas de `Graph` y
 `SkipList` pueden ejecutar la reversión; no ofrece persistencia ni control de
 concurrencia, aspectos fuera del alcance del proyecto.
 
+## Amistades críticas por componente conexa
+
+La opción 11 implementa la primera funcionalidad extra acordada con Alondra.
+Identifica las amistades cuya eliminación separaría una parte de la red y
+cuantifica cuántos pares de usuarios perderían conectividad. Cada consulta usa
+el grafo original en su estado actual, incluidas las amistades con cero
+interacciones y los cambios de las opciones 8 y 9.
+
+`amistades_criticas(g)` devuelve una lista de `ComponenteCritica` con
+`id_componente` (el menor ID de la componente), `num_usuarios` y `puentes`.
+Incluye los aislados y las componentes con lista de puentes vacía. Cada
+`AmistadCritica` contiene `extremos` en orden ascendente, el peso original
+`interacciones_mes`, los `tamanos` de los grupos en el mismo orden que los
+extremos y el `impacto` en pares de usuarios. Las componentes se ordenan por ID
+y sus puentes por impacto descendente y luego por ambos IDs. Un grafo vacío
+devuelve `[]`. El tiempo del menú incluye el ordenamiento del resultado.
+
+### DFS, descubrimiento y low
+
+1. Se inicia un DFS en cada usuario que aún no tiene tiempo de descubrimiento.
+   Al descubrirlo, se asigna un tiempo único y se inicializa su tamaño en uno.
+2. Cada marco de la pila conserva el iterador de vecinos y la amistad por la que
+   llegó al usuario. Se omite el enlace inverso hacia el padre. Al encontrar
+   un vecino nuevo se apila su marco. Si el vecino ya se descubrió, se usa su
+   tiempo para actualizar `low`.
+3. Al agotar los vecinos, se cierra el marco. Se suman los tamaños de
+   subárbol al padre y se propaga `low`. En ese momento se decide si la arista
+   de entrada es un puente y se registra el tamaño del subárbol del hijo.
+4. Al cerrar la raíz se conoce el tamaño `n` de la componente. Para cada puente
+   con subárbol de tamaño `s`, los grupos tienen tamaños `s` y `n - s`. Hay
+   `s * (n - s)` pares separados, uno por cada combinación entre los grupos.
+
+El tiempo de descubrimiento indica cuándo se visitó un usuario por primera
+vez. `low[v]` es el menor tiempo que se puede alcanzar desde el subárbol de
+`v` usando las aristas del árbol DFS hacia abajo y, como máximo, una arista
+de regreso a un ancestro. Se obtiene tomando el mínimo entre el descubrimiento
+propio, los tiempos de vecinos ya descubiertos distintos del padre y los
+valores `low` de los hijos.
+
+En un DFS de un grafo no dirigido, las aristas fuera del árbol unen ancestros
+con descendientes. Para una arista del árbol entre `u` y su hijo `v`, si
+`low[v] <= descubrimiento[u]`, el subárbol tiene una salida alternativa hacia
+`u` o uno de sus ancestros. Si `low[v] > descubrimiento[u]`, la arista
+`u-v` es la única salida. Quitarla separa exactamente el subárbol de `v`
+del resto de la componente. Una arista fuera del árbol tiene como ruta
+alternativa el camino del árbol, así que tampoco requiere una prueba de puente
+propia. Esta propiedad permite obtener el impacto sin recorridos adicionales.
+
+### Complejidad y limitaciones
+
+Con `V` usuarios y `E` amistades, el análisis DFS cuesta `O(V + E)` en
+tiempo esperado con diccionarios y `O(V)` en memoria auxiliar. Cada entrada
+de adyacencia se examina una vez. La pila explícita usa hasta `O(V)` marcos
+y permite recorrer cadenas más profundas que el límite de recursión de Python.
+
+Para `C` componentes y `B_i` puentes en la componente `i`, el ordenamiento
+añade `O(C log C + Σ B_i log B_i)` en el peor caso. La salida ocupa
+`O(C + Σ B_i)`, acotado por `O(V)` porque los puentes forman un bosque.
+
+La alternativa de ignorar cada arista y repetir la búsqueda de conectividad
+cuesta hasta `O(E(V + E))`. Se usa como referencia de validación en grafos
+pequeños. La implementación supone el grafo simple y no dirigido de SocialTAM.
+El impacto mide la desconexión al retirar una sola amistad y es independiente
+de su peso. Cada consulta analiza de nuevo las adyacencias actuales.
+
 ## Validación actual
 
-La suite contiene 86 pruebas: las 75 pruebas previas y 11 específicas de las
-modificaciones de amistades. Se conservan las 9 pruebas de la cadena más sólida,
+La suite contiene 99 pruebas, incluidas las 86 anteriores y 13 nuevas para
+amistades críticas. Se conservan las 9 pruebas de la cadena más sólida,
 que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
@@ -656,6 +722,34 @@ grande/usuarios.csv   C9E14DCA06992BE1EE65EE07EF1BEF81F6AD371AAACE6DE2EF928753DA
 grande/amistades.csv  483CA930732026DB2EF3770F538DB9BA8C68AFC4BF0C31A5692AFF0356ADAA7C
 ```
 
+### Validación de amistades críticas
+
+Las 13 pruebas nuevas incluyen una cadena de 3,201 usuarios, cambios de
+amistades en memoria, la opción 11 del menú y 100 grafos aleatorios
+reproducibles comparados con la referencia por conectividad. La opción 11
+también se ejecutó desde el menú con ambos datasets oficiales.
+
+| Dataset | Usuarios | Amistades | Componentes | Puentes por componente (ID → cantidad) | Total de puentes | Mediana |
+|---|---:|---:|---:|---|---:|---:|
+| pequeño | 30 | 71 | 3 | 1 → 4, 11 → 0, 13 → 2 | 6 | 0.2902 ms |
+| grande | 3,000 | 19,345 | 3 | 1 → 148, 341 → 9, 1064 → 0 | 157 | 117.0365 ms |
+
+| Dataset | Amistad | Interacciones al mes | Tamaños por extremo | Pares desconectados |
+|---|---|---:|---|---:|
+| pequeño | 26–28 | 39 | 4 y 22 | 88 |
+| pequeño | 12–26 | 8 | 3 y 23 | 69 |
+| grande | 630–1376 | 18 | 2,837 y 150 | 425,550 |
+| grande | 18–1376 | 14 | 149 y 2,838 | 422,862 |
+| grande | 18–2575 | 10 | 2,839 y 148 | 420,172 |
+
+Las medianas corresponden a 30 consultas por dataset en Python 3.10.0, sin
+carga de datos, inicialización de índices ni impresión. La referencia por
+conectividad comprobó todas las aristas de ambos datasets y coincidió en los
+puentes, sus pesos, tamaños e impactos. En el grande, el contraste de las
+19,345 aristas tomó 6.502 s. El recorrido podía terminar en cuanto alcanzaba el
+otro extremo. Los dos grafos conservaron sus adyacencias, pesos, contadores e
+índices. Los cuatro CSV conservaron sus hashes SHA-256.
+
 ## Contratos de funciones
 
 | Módulo / función | Retorno |
@@ -669,3 +763,4 @@ grande/amistades.csv  483CA930732026DB2EF3770F538DB9BA8C68AFC4BF0C31A5692AFF0356
 | `ranking` | `list[tuple[int, int]]` |
 | `agregar_amistad` | `None` (modifica el grafo) |
 | `eliminar_amistad` | `None` (modifica el grafo) |
+| `amistades_criticas` | `list[ComponenteCritica]` |
