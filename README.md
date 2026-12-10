@@ -38,10 +38,10 @@ python -m unittest discover -s tests -v
 - Opción 8: agregar amistades y actualizar el ranking incrementalmente.
 - Opción 9: eliminar amistades y actualizar el ranking incrementalmente.
 - Opción 11: amistades críticas por componente conexa.
+- Opción 12: difusión estratégica de información.
 - Menú y medición del tiempo de cada operación.
 
-Las nueve funciones obligatorias y la primera función extra están implementadas.
-La segunda función extra, difusión estratégica, queda para una etapa posterior.
+Las nueve funciones obligatorias y las dos funciones extra están implementadas.
 
 ## Cadena de amistad más sólida
 
@@ -543,10 +543,140 @@ pequeños. La implementación supone el grafo simple y no dirigido de SocialTAM.
 El impacto mide la desconexión al retirar una sola amistad y es independiente
 de su peso. Cada consulta analiza de nuevo las adyacencias actuales.
 
+## Difusión estratégica de información
+
+La opción 12 implementa la segunda función extra acordada con Alondra. Encuentra
+alumnos a quienes informar inicialmente para hacer llegar un mensaje a toda la
+red. La modalidad A resuelve el problema sin plazo y la B busca un conjunto
+pequeño que permita informar a todos en un máximo de `k` días.
+
+### Modelo y cotas
+
+Los alumnos iniciales están informados en el día 0. En cada día posterior, las
+transmisiones forman un emparejamiento entre alumnos informados al inicio del
+día y amigos todavía no informados. Cada transmisor y cada receptor se usan a
+lo sumo una vez ese día. Los receptores quedan disponibles como transmisores
+al día siguiente. Toda amistad existente es elegible, con cualquier peso.
+
+Cada componente se resuelve por separado. Los calendarios se pueden ejecutar
+simultáneamente porque sus usuarios y amistades son disjuntos. Por tanto, el
+óptimo global es la suma de los óptimos de las componentes.
+
+Sin plazo basta un alumno por componente. Es necesario porque el mensaje no
+puede cruzar a otra componente. Es suficiente porque las aristas de un árbol de
+expansión llevan el mensaje a todos, incluso si se usa una sola transmisión por
+día en la componente. Se elige el usuario de mayor grado y, ante empate, el de
+menor ID. Es un criterio determinista de selección, sin garantía sobre la
+duración de un calendario.
+
+Con plazo, si hay `s` alumnos informados al inicio, al terminar un día puede
+haber como máximo `2s`. Por inducción, en `k` días pueden estar informados a
+lo sumo `s * 2**k`. Una componente de tamaño `n` requiere al menos
+`ceil(n / 2**k)` alumnos iniciales. Para `n > 0` se calcula como
+`((n - 1) >> k) + 1`, sin construir la potencia. Se suman las cotas de
+duplicación por componente. Con `k = 0`, todos deben estar informados
+desde el inicio.
+
+### Construcción de calendarios factibles
+
+- **Hacia adelante.** Se parte de tantos alumnos iniciales como indica la cota,
+  priorizando mayor grado y menor ID. Cada transmisor elegible elige un amigo
+  disponible con la misma prioridad. Reservar cada receptor evita duplicados.
+  Se activan nuevos transmisores al día siguiente. Si queda alguien sin recibir
+  el mensaje al vencer el plazo, se agrega al conjunto inicial. Como esa persona
+  nunca participó en el calendario, las transmisiones siguen siendo válidas.
+- **Hacia atrás.** Se empieza con toda la componente informada al final del
+  último día. Se recorren candidatos a receptor de menor a mayor grado y, ante
+  empate, de mayor a menor ID. Para cada uno se elige un amigo disponible de
+  mayor grado y menor ID. Los extremos de cada pareja se reservan ese día.
+  El receptor se retira del conjunto que debía estar informado el día anterior.
+  Los transmisores permanecen en ese conjunto, de modo que al invertir el orden
+  de los días todas las transmisiones respetan el modelo.
+
+Se conserva el plan con menos alumnos iniciales, con desempate por la lista
+ordenada de IDs. Si el primer plan ya alcanza la cota, puede omitirse el segundo.
+Cada componente de tamaño `n > 1` usa como máximo `min(k, n - 1)` días
+productivos. En un calendario factible, cada día productivo informa a alguien
+nuevo y los días sin transmisiones se pueden omitir.
+
+### Búsqueda exacta temporal
+
+Cuando queda una brecha y la componente tiene hasta **12 usuarios**, se prueban
+conjuntos iniciales en orden creciente de cardinalidad, desde la cota hasta
+una posición antes del tamaño del mejor plan factible. Para cada conjunto se
+exploran emparejamientos del día, incluidas las alternativas que omiten una
+transmisión de un alumno concreto. Se usan máscaras de bits para representar
+los usuarios informados y los receptores. Dos emparejamientos que informan al
+mismo conjunto de receptores producen el mismo estado para los días siguientes.
+
+La memoización guarda estados inviables con el mismo conjunto informado y los
+mismos días restantes. Se poda si ni duplicando la cobertura se llegaría a
+todos, o si ni usando a todos los transmisores pendientes del día se cubrirían
+los receptores mínimos necesarios para que la siguiente ronda supere esa cota.
+Las podas son condiciones necesarias y cualquier calendario factible sin días
+vacíos está representado por las alternativas exploradas.
+
+La primera solución encontrada tiene cardinalidad mínima. Si se descartan
+todas las cardinalidades menores que la del plan ya disponible, ese plan queda
+certificado. El presupuesto de **50,000 llamadas de búsqueda o ramas de
+emparejamiento** se comparte por consulta, en orden de ID mínimo de componente.
+Si se agota, se conserva el calendario factible y la cota solo sube por
+cardinalidades ya descartadas por completo. La salida certifica el óptimo
+cuando la cota inferior demostrada coincide con la cantidad inicial. En los
+demás casos devuelve un intervalo cerrado.
+
+### Contrato, validación y complejidad
+
+`difusion_informacion(g, k=None)` devuelve `ResultadoDifusion` con los IDs
+ordenados, su cantidad, las cotas, el método y el indicador de optimalidad.
+Con plazo, el calendario comienza en el día 1 y la cobertura incluye el día 0.
+Una vez completada la difusión, la cobertura se mantiene hasta el plazo sin
+agregar registros diarios. En la modalidad A el calendario es `None` y la
+cobertura es vacía. Los argumentos opcionales `limite_exacto` y
+`presupuesto_exacto` permiten reducir la búsqueda durante las pruebas.
+
+`validar_calendario` simula cada día de forma independiente del planificador.
+Comprueba IDs, adyacencias, unicidad, transmisores ya informados, plazo,
+cobertura acumulada y cobertura final. Con `T` transmisiones y `D` días
+registrados, cuesta `O(V + T + D)` en tiempo esperado y `O(V)` en espacio.
+
+Con `V` usuarios, `E` amistades y `C` componentes, el modo sin plazo cuesta
+`O(V + E + C log C)` en tiempo esperado y `O(V)` en espacio. Con plazo,
+ordenar las prioridades cuesta `O(V log V + Σ d(u) log d(u))`. El recorrido
+hacia adelante cuesta `O(V + E)` después de ordenar porque cada puntero de
+vecinos avanza de forma monótona y cada transmisor activo transmite o se
+retira. El recorrido hacia atrás examina hasta `O(n + e)` por ronda en una
+componente de `n` usuarios y `e` amistades y ejecuta a lo sumo
+`min(k, n - 1)` rondas. Ambos usan `O(V + E)` de espacio incluyendo las
+adyacencias ordenadas. Combinar y ordenar las transmisiones añade a lo sumo
+`O(V log V)`, porque cada receptor aparece una sola vez.
+
+Sin presupuesto, la búsqueda exacta tiene crecimiento exponencial o superior
+por los conjuntos y emparejamientos que enumera. Con presupuesto `B` y tamaño
+límite `L`, el trabajo exacto está acotado por `O(BL)`, además de preparar
+las componentes. El espacio extra es `O(B + L²)` por los estados explorados
+y las pilas de emparejamientos anidadas.
+
+BFS o una cobertura de vecinos a distancia `k` permiten modelar distancia,
+pero por sí solos no imponen el máximo de un envío diario por persona.
+Enumerar todos los calendarios sí respeta ese límite y se usa como referencia
+en grafos diminutos. Los dos métodos voraces respetan la capacidad diaria,
+aunque una mala elección temprana puede aumentar el número de alumnos
+iniciales. La cota de duplicación puede quedar muy lejos del óptimo por la
+topología, como en una estrella donde solo el centro puede informar a nuevas
+hojas. Alcanzar cobertura total demuestra factibilidad y deja abierta la
+optimalidad si sigue existiendo una brecha.
+
+Para ejecutar un ejemplo, abre el dataset pequeño con
+`python main.py datos_oficiales/pequeno`, selecciona `12` y elige `A`.
+En otra consulta elige `B` y escribe `3` como plazo. En B verás la cobertura
+por día y el número de transmisiones. Responde `s` si quieres ver los
+detalles completos.
+
 ## Validación actual
 
-La suite contiene 99 pruebas, incluidas las 86 anteriores y 13 nuevas para
-amistades críticas. Se conservan las 9 pruebas de la cadena más sólida,
+La suite contiene 115 pruebas, incluidas las 99 anteriores y 16 nuevas para
+difusión estratégica. Se conservan las 9 pruebas de la cadena más sólida,
 que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
@@ -750,6 +880,44 @@ puentes, sus pesos, tamaños e impactos. En el grande, el contraste de las
 otro extremo. Los dos grafos conservaron sus adyacencias, pesos, contadores e
 índices. Los cuatro CSV conservaron sus hashes SHA-256.
 
+### Validación de difusión estratégica
+
+Las pruebas compararon la búsqueda exacta con una referencia exhaustiva
+independiente en los 64 grafos simples de cuatro usuarios y en 25 grafos
+reproducibles de seis usuarios, para tres plazos por grafo. También verificaron
+la heurística contra los óptimos de referencia, el agotamiento del presupuesto,
+los cambios de amistades, el determinismo y el rechazo de calendarios inválidos.
+Se ejecutaron ambas modalidades de la opción 12 con los dos datasets.
+
+| Dataset | Usuarios | Amistades | Mínimo sin plazo e IDs | Mediana sin plazo |
+|---|---:|---:|---|---:|
+| pequeño | 30 | 71 | 3 · `[11, 22, 27]` | 0.071 ms |
+| grande | 3,000 | 19,345 | 3 · `[794, 1064, 2666]` | 20.886 ms |
+
+En la tabla temporal, la brecha es la cantidad inicial menos la cota inferior
+demostrada. La cobertura se muestra desde el día 0 hasta que se informa a todos.
+Los tiempos son medianas de diez consultas en Python 3.10.0, con la carga, la
+impresión y el validador fuera de la medición.
+
+| Dataset | k | Iniciales | Cota de duplicación | Cota inferior | Brecha | Método | Óptimo certificado | Cobertura acumulada | Mediana | Validador |
+|---|---:|---:|---:|---:|---:|---|---|---|---:|---|
+| pequeño | 0 | 30 | 30 | 30 | 0 | directo | sí | 30 | 0.004 ms | válido |
+| pequeño | 1 | 17 | 16 | 16 | 1 | heurístico | no | 17, 30 | 0.295 ms | válido |
+| pequeño | 3 | 7 | 6 | 6 | 1 | heurístico | no | 7, 11, 18, 30 | 0.647 ms | válido |
+| pequeño | 5 | 4 | 3 | 3 | 1 | heurístico | no | 4, 6, 9, 12, 18, 30 | 0.714 ms | válido |
+| pequeño | 10 | 3 | 3 | 3 | 0 | heurístico | sí | 3, 5, 8, 12, 20, 27, 28, 29, 30 | 0.645 ms | válido |
+| grande | 0 | 3,000 | 3,000 | 3,000 | 0 | directo | sí | 3000 | 0.085 ms | válido |
+| grande | 1 | 1,576 | 1,501 | 1,501 | 75 | exacto + heurístico | no | 1576, 3000 | 117.816 ms | válido |
+| grande | 3 | 479 | 377 | 377 | 102 | exacto + heurístico | no | 479, 849, 1578, 3000 | 123.049 ms | válido |
+| grande | 5 | 202 | 96 | 97 | 105 | exacto + heurístico | no | 202, 295, 484, 855, 1581, 3000 | 133.910 ms | válido |
+| grande | 10 | 93 | 5 | 5 | 88 | heurístico | no | 93, 104, 118, 135, 164, 207, 299, 486, 855, 1581, 3000 | 159.694 ms | válido |
+
+La búsqueda exacta se ejecutó únicamente en componentes que respetaban el
+límite. En el dataset grande con `k = 5`, demostró que la componente de 12
+usuarios requería al menos dos alumnos iniciales y elevó la cota global de 96
+a 97. Todos los experimentos terminaron y las consultas preservaron ambos
+grafos y sus índices. Los cuatro CSV conservaron sus hashes SHA-256.
+
 ## Contratos de funciones
 
 | Módulo / función | Retorno |
@@ -764,3 +932,5 @@ otro extremo. Los dos grafos conservaron sus adyacencias, pesos, contadores e
 | `agregar_amistad` | `None` (modifica el grafo) |
 | `eliminar_amistad` | `None` (modifica el grafo) |
 | `amistades_criticas` | `list[ComponenteCritica]` |
+| `difusion_informacion` | `ResultadoDifusion` |
+| `validar_calendario` | `bool` |

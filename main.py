@@ -16,6 +16,7 @@ from operaciones.ranking import ranking, inicializar_ranking
 from operaciones.agregar_amistad import agregar_amistad
 from operaciones.eliminar_amistad import eliminar_amistad
 from operaciones.amistades_criticas import amistades_criticas
+from operaciones.difusion_informacion import difusion_informacion
 
 
 def cargar_grafo(carpeta: Path | str) -> Graph:
@@ -71,6 +72,7 @@ MENU = """
 9. Eliminar amistad
 10. Consultar perfil y amistades (depuración)
 11. Amistades críticas por componente conexa
+12. Difusión estratégica de información
 0. Salir
 """
 
@@ -81,6 +83,49 @@ def entero(mensaje: str) -> int:
 
 def dos_ids() -> tuple[int, int]:
     return entero("ID a: "), entero("ID b: ")
+
+
+def mostrar_difusion(g: Graph) -> None:
+    print("A. Difusión sin límite de días")
+    print("B. Difusión en un máximo de k días")
+    modalidad = input("Modalidad: ").strip().upper()
+    if modalidad not in ("A", "B"):
+        raise ValueError("Modalidad inválida. Elige A o B.")
+    k = entero("Máximo de días: ") if modalidad == "B" else None
+    resultado = ejecutar(difusion_informacion, g, k)
+    print("Alumnos inicialmente informados:", resultado.cantidad_inicial)
+    ids = list(resultado.iniciales[:20])
+    ids_truncados = len(ids) < resultado.cantidad_inicial
+    etiqueta_ids = "IDs seleccionados (primeros 20):" if ids_truncados else "IDs seleccionados:"
+    print(etiqueta_ids, ids)
+    print("Método:", resultado.metodo)
+    if resultado.cota_duplicacion is not None:
+        print("Cota de duplicación:", resultado.cota_duplicacion)
+    print("Cota inferior:", resultado.cota_inferior)
+    print("Optimalidad demostrada:", "sí" if resultado.optimalidad_demostrada else "no")
+    if not resultado.optimalidad_demostrada:
+        print(f"Intervalo del óptimo: [{resultado.cota_inferior}, {resultado.cantidad_inicial}]")
+
+    calendario = resultado.calendario
+    if calendario is not None:
+        print(f"Día 0: {resultado.cobertura[0]} informados.")
+        for dia in range(1, min(len(calendario), 10) + 1):
+            print(
+                f"Día {dia}: {resultado.cobertura[dia]} informados, "
+                f"{len(calendario[dia - 1])} transmisiones."
+            )
+        if len(calendario) > 10:
+            print(f"Día {len(calendario)}: {resultado.cobertura[-1]} informados (fin).")
+        if k is not None and len(calendario) < k:
+            print(f"La cobertura permanece en {resultado.cobertura[-1]} hasta el día {k}.")
+
+    if calendario or ids_truncados:
+        respuesta = input("¿Mostrar detalles completos? [s/N]: ").strip().lower()
+        if respuesta == "s":
+            print("IDs completos:", list(resultado.iniciales))
+            for dia, transmisiones in enumerate(calendario or (), 1):
+                pares = ", ".join(f"{u} → {v}" for u, v in transmisiones)
+                print(f"Día {dia} ({resultado.cobertura[dia]} informados): {pares}")
 
 
 def interfaz(g: Graph) -> None:
@@ -144,6 +189,8 @@ def interfaz(g: Graph) -> None:
                             f"tamaños de grupos: {s} y {t} | "
                             f"pares desconectados: {puente.impacto}"
                         )
+            elif opcion == "12":
+                mostrar_difusion(g)
             else:
                 print("Opción inválida.")
         except NotImplementedError as exc:
