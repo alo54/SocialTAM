@@ -1,0 +1,101 @@
+id,nombre,carrera,semestre
+1,Sebastián López Ortiz,Ciencia de Datos,5
+2,Carlos Juárez Rojas,Matemáticas Aplicadas,2
+3,Gloria Rodríguez Ruiz,Ingeniería Industrial,7
+4,Gabriel Juárez Herrera,Ingeniería Industrial,6
+5,Eduardo Ibarra Peña,Ciencia de Datos,4
+6,Sebastián Cervantes Romero,Matemáticas Aplicadas,5
+7,Bárbara Mendoza Castillo,Matemáticas Aplicadas,4
+8,Daniela Hernández García,Contaduría,2
+9,Lucía Jiménez Reyes,Contaduría,6
+10,Emilio Morales Ramírez,Ciencia Política,10
+11,Verónica Medina Fuentes,Ciencia Política,6
+12,Javier Peña Castillo,Derecho,3
+13,Emilio Reyes Sánchez,Actuaría,2
+14,Óscar Aguilar Rodríguez,Ciencia de Datos,4
+15,Silvia Castillo Soto,Ingeniería Industrial,7
+16,Silvia Pacheco Aguilar,Ingeniería en Negocios,7
+17,Andrés Sánchez Cervantes,Actuaría,7
+18,Iván Rodríguez Álvarez,Ingeniería Industrial,3
+19,Claudia Guerrero Ortiz,Relaciones Internacionales,4
+20,Patricia Campos Chávez,Relaciones Internacionales,3
+21,Santiago Guerrero Martínez,Computación,1
+22,Mónica Fuentes Reyes,Ciencia de Datos,5
+23,Mateo Medina Peña,Economía,4
+24,Daniela Jiménez Morales,Ciencia de Datos,5
+25,Gabriel Moreno Ávila,Ciencia de Datos,7
+26,Héctor Pérez Luna,Economía,2
+27,Patricia Navarro Gómez,Contaduría,6
+28,Carlos Romero Castillo,Ingeniería Industrial,4
+29,Daniel González Gutiérrez,Ingeniería Industrial,7
+30,Mateo Campos Medina,Contaduría,4
+31,Andrea Rojas Ávila,Relaciones Internacionales,1
+32,Héctor López Rodríguez,Derecho,10
+33,Rodrigo Vázquez Ruiz,Contaduría,3
+34,Sofía Rojas Vázquez,Ciencia de Datos,4
+35,Mariana Moreno Soto,Actuaría,3
+36,Víctor González Morales,Ingeniería en Negocios,8
+37,Ana Mendoza Peña,Relaciones Internacionales,4
+38,Paula Vázquez Martínez,Relaciones Internacionales,6
+39,Carlos Ibarra Guerrero,Ingeniería Industrial,7
+40,Marcela Soto Salazar,Actuaría,8
+41,Jorge Álvarez Ramírez,Ciencia de Datos,8
+42,Javier Luna Rivera,Ingeniería Industrial,7
+43,Marco Castillo Domínguez,Matemáticas Aplicadas,5
+44,Luisa Romero Flores,Contaduría,5
+45,Claudia Soto Vargas,Ciencia de Datos,6
+46,Paula Castillo Soto,Computación,1
+47,Verónica Aguilar Torres,Economía,1
+48,Marcela Pacheco Sánchez,Ingeniería en Negocios,8
+49,Héctor García González,Relaciones Internacionales,5
+50,Ximena Rojas Herrera,Relaciones Internacionales,8
+51,Alejandro Ruiz Herrera,Matemáticas Aplicadas,2
+52,Pablo Hernández Ibarra,Computación,4
+53,Patricia Cervantes Rivera,Actuaría,4
+54,Óscar Hernández Martínez,Ingeniería Industrial,5
+55,Pablo Luna Reyes,Economía,1
+56,Jorge García Gómez,Matemáticas Aplicadas,3
+57,Javier Juárez Ramírez,Ingeniería Industrial,1
+58,Gabriel Domínguez Rodríguez,Relaciones Internacionales,6
+59,Regina Aguilar Morales,Economía,5
+60,Diego Castillo Salazar,Economía,1
+61,Andrea Juárez Cervantes,Matemáticas Aplicadas,3
+62,Fernanda Ávila Aguilar,Administración,8
+63,Joaquín Aguilar Medina,Contaduría,4
+64,Claudia García Reyes,Ingeniería en Negocios,5
+65,Eduardo Chávez Guerrero,Ciencia de Datos,5
+66,Renata Medina Gómez,Economía,2
+67,Fabián Aguilar Ávila,Ingeniería Industrial,9
+68,Andrés Campos Castillo,Administración,4
+69,Rosa Torres García,Computación,1
+70,Rosa Ortiz Cervantes,Relaciones Internacionales,7
+71,Emilio Salazar Torres,Ingeniería Industrial,5
+72,Regina Medina Castro,Economía,3
+73,Mariana Moreno Pérez,Contaduría,7
+74,Ana Hernández López,Ingeniería en Negocios,7
+75,Rodrigo Flores Mendoza,Computación,1
+76,Andrea Soto Medina,Computación,4
+77,Claudia Medina Guerrero,Relaciones Internacionales,6
+78,Javier Reyes Hernández,Matemáticas Aplicadas,4
+79,Ricardo Cruz Navarro,Computación,1
+80,Elena Moreno Romero,Ciencia de Datos,8
+81,Leonardo Moreno Flores,Ciencia de Datos,5
+82,Paulina Morales Cruz,Ciencia Política,5
+83,Sofía Morales Flores,Contaduría,3
+84,Gabriel Ortiz Peña,Derecho,7
+85,Emilio Torres Soto,Computación,7
+86,Ángel Salazar Fuentes,Ingeniería Industrial,7
+87,Luisa Ortiz Rivera,Derecho,8
+88,Daniel Flores Mendoza,Matemáticas Aplicadas,2
+89,Leonardo Rodríguez Gutiérrez,Administración,5
+90,Leonardo Gutiérrez Ortiz,Ingeniería en Negocios,6
+91,Adrián Hernández Chávez,Computación,1
+92,Andrea Castillo Guerrero,Ciencia Política,7
+93,Iván Cruz Romero,Relaciones Internacionales,8
+94,Fernanda Aguilar Martínez,Ingeniería Industrial,8
+95,Regina Reyes Ávila,Ciencia de Datos,6
+96,Silvia Luna Reyes,Contaduría,1
+97,Lucía Herrera Morales,Economía,1
+98,Alejandro Rivera Cervantes,Ingeniería Industrial,1
+99,Daniela Rivera Hernández,Contaduría,4
+100,Isabel Hernández Vázquez,Contaduría,3

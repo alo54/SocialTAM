@@ -950,3 +950,16 @@ grafos y sus índices. Los cuatro CSV conservaron sus hashes SHA-256.
 | `amistades_criticas` | `list[ComponenteCritica]` |
 | `difusion_informacion` | `ResultadoDifusion` |
 | `validar_calendario` | `bool` |
+
+## Demo visual local
+
+El demo SVG reutiliza las operaciones del proyecto y mantiene las modificaciones solo en memoria:
+
+```bash
+py visual_demo.py datos_demo
+# o: py visual_demo.py tests/fixtures/sorpresa_sintetico
+```
+
+Abre `http://127.0.0.1:8000` (se intenta abrir automáticamente). Se puede usar `--port 8080` y `--no-browser`. El botón Reiniciar vuelve a cargar los CSV.
+
+La vista usa un layout de fuerzas local y determinista por componentes; la rueda hace zoom, el fondo permite desplazar la cámara, los nodos se pueden arrastrar y los botones Ajustar vista y Pantalla completa están pensados para la presentación. Las etiquetas de peso aparecen únicamente en aristas resaltadas o al pasar el cursor.
