@@ -23,6 +23,21 @@ Para ejecutar todas las pruebas:
 python -m unittest discover -s tests -v
 ```
 
+## Evaluación experimental definitiva
+
+Consulta la [tabla compacta, las comparaciones y la interpretación](experimentos/RESULTADOS.md).
+La campaña registra todos los casos y muestras de ambos datasets oficiales en
+[mediciones.json](experimentos/mediciones.json). Para repetirla desde la raíz
+sin sobrescribir ese archivo:
+
+```bash
+python -B -m experimentos.evaluar --salida experimentos/repeticion.json
+```
+
+La validación final aprobó **117 pruebas**, incluidas dos de integración del
+menú con [un dataset sintético](tests/fixtures/sorpresa_sintetico). Las
+mediciones de las etapas de implementación se conservan como preliminares.
+
 ## Funcionalidades implementadas
 
 - Carga de CSV UTF-8 (también con BOM), perfiles y amistades no dirigidas.
@@ -673,10 +688,11 @@ En otra consulta elige `B` y escribe `3` como plazo. En B verás la cobertura
 por día y el número de transmisiones. Responde `s` si quieres ver los
 detalles completos.
 
-## Validación actual
+## Validación preliminar durante la implementación
 
-La suite contiene 115 pruebas, incluidas las 99 anteriores y 16 nuevas para
-difusión estratégica. Se conservan las 9 pruebas de la cadena más sólida,
+La suite al finalizar la implementación contenía 115 pruebas, incluidas las
+99 anteriores y 16 nuevas para difusión estratégica. Se conservan las 9 pruebas
+de la cadena más sólida,
 que cubren caminos largos que superan a uno corto,
 pesos cero, ciclos, actualización de rutas, empates independientes del orden de
 carga, componentes desconectadas, usuarios aislados, IDs no consecutivos,
